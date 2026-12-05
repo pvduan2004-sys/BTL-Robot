@@ -1,0 +1,145 @@
+{
+  "totalFrames": 1586,
+  "fps": 30.0,
+  "totalDurationSec": 52.83,
+  "avgCycleSec": 6.6,
+  "estimatedThroughputPerHour": 545.1,
+  "totalTcpDistanceM": 21.441,
+  "maxTcpLinearSpeedMS": 1.231,
+  "tcpZMinM": -0.1132,
+  "tcpZMaxM": 0.4473,
+  "vacuumOnDurationSec": 25.0,
+  "vacuumDutyPct": 47.3,
+  "velLimitRadS": 2.4166,
+  "accLimitRadS2": 3.1416,
+  "maxAbsJointVelRadS": [
+    2.179,
+    2.2014,
+    1.9639,
+    1.4079,
+    0.2594,
+    2.1897
+  ],
+  "maxAbsJointAccRadS2": [
+    6.9953,
+    6.9232,
+    6.219,
+    3.2872,
+    1.5907,
+    6.9187
+  ],
+  "rmsJointVelRadS": [
+    0.8006,
+    0.8825,
+    0.5849,
+    0.4661,
+    0.0354,
+    0.8966
+  ],
+  "jointMinDeg": [
+    -43.6,
+    -142.7,
+    27.8,
+    -121.9,
+    -91.0,
+    69.1
+  ],
+  "jointMaxDeg": [
+    80.0,
+    -31.3,
+    138.7,
+    -76.8,
+    -84.1,
+    169.0
+  ],
+  "cycles": [
+    {
+      "num": 1,
+      "label": "L-shape",
+      "approach": 1.53,
+      "vacOn": 0.17,
+      "transport": 2.77,
+      "vacOff": 0.17,
+      "retHome": 1.67,
+      "total": 6.3,
+      "tcpDist": 2.783
+    },
+    {
+      "num": 2,
+      "label": "T-shape",
+      "approach": 1.43,
+      "vacOn": 0.17,
+      "transport": 2.57,
+      "vacOff": 0.17,
+      "retHome": 1.63,
+      "total": 5.97,
+      "tcpDist": 2.583
+    },
+    {
+      "num": 3,
+      "label": "X-shape",
+      "approach": 1.73,
+      "vacOn": 0.17,
+      "transport": 2.97,
+      "vacOff": 0.17,
+      "retHome": 1.57,
+      "total": 6.6,
+      "tcpDist": 2.771
+    },
+    {
+      "num": 4,
+      "label": "X-shape",
+      "approach": 1.77,
+      "vacOn": 0.17,
+      "transport": 3.13,
+      "vacOff": 0.17,
+      "retHome": 1.53,
+      "total": 6.77,
+      "tcpDist": 2.586
+    },
+    {
+      "num": 5,
+      "label": "I-shape",
+      "approach": 1.43,
+      "vacOn": 0.17,
+      "transport": 2.97,
+      "vacOff": 0.17,
+      "retHome": 1.57,
+      "total": 6.3,
+      "tcpDist": 2.634
+    },
+    {
+      "num": 6,
+      "label": "I-shape",
+      "approach": 1.47,
+      "vacOn": 0.17,
+      "transport": 2.77,
+      "vacOff": 0.17,
+      "retHome": 1.6,
+      "total": 6.17,
+      "tcpDist": 2.582
+    },
+    {
+      "num": 7,
+      "label": "T-shape",
+      "approach": 1.7,
+      "vacOn": 0.17,
+      "transport": 3.0,
+      "vacOff": 0.17,
+      "retHome": 1.67,
+      "total": 6.7,
+      "tcpDist": 2.949
+    },
+    {
+      "num": 8,
+      "label": "L-shape",
+      "approach": 1.6,
+      "vacOn": 0.17,
+      "transport": 3.5,
+      "vacOff": 0.17,
+      "retHome": 1.63,
+      "total": 7.07,
+      "tcpDist": 2.552
+    }
+  ]
+}

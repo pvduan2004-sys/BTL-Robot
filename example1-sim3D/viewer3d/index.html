@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UR5e Intelligent Bin Picking — Digital Twin 3D &amp; PolyScope</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1120'/%3E%3Cpolygon points='16,4 26,10 26,22 16,28 6,22 6,10' fill='none' stroke='%2338bdf8' stroke-width='2.2'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%2310b981'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/digital_twin.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <!-- Lớp phủ tải dữ liệu -->
+  <div id="loading">
+    <div class="loading-spinner"></div>
+    <div class="loading-brand">UR5e Digital Twin · PolyScope SCADA</div>
+    <div id="loading-text">Đang tải mô hình UR5e, STL &amp; quỹ đạo CHOMP/TOPP-RA từ MATLAB...</div>
+  </div>
+
+  <!-- Khung cảnh 3D toàn màn hình -->
+  <div id="canvas-container"></div>
+
+  <!-- Thanh SCADA & An toàn phía trên -->
+  <header id="hud-top">
+    <div class="top-group">
+      <div class="brand-badge">
+        <span class="brand-dot"></span>
+        <span class="brand-title">UR5e DIGITAL TWIN <span class="brand-sub">· BIN PICKING</span></span>
+      </div>
+      <div class="mode-switch" role="group" aria-label="Chế độ vận hành">
+        <button type="button" id="btn-mode-auto" class="mode-btn active">AUTO (MATLAB)</button>
+        <button type="button" id="btn-mode-manual" class="mode-btn">MANUAL (TEACH)</button>
+      </div>
+    </div>
+
+    <div class="top-group">
+      <button type="button" id="btn-servo" class="top-btn active" title="Bật/Tắt nguồn Servo UR5e">SERVO ON</button>
+      <button type="button" id="btn-estop" class="top-btn" title="Dừng khẩn cấp (Emergency Stop)">E-STOP</button>
+      <button type="button" id="btn-reset-all" class="top-btn" title="Khởi động lại chu kỳ và xóa lỗi">Reset</button>
+
+      <div class="top-divider"></div>
+
+      <button type="button" id="btn-toggle-left" class="top-btn toggle-btn active" title="Ẩn/Hiện Teach Pendant">Pendant</button>
+      <button type="button" id="btn-toggle-right" class="top-btn toggle-btn active" title="Ẩn/Hiện Vision &amp; SCADA">SCADA</button>
+      <button type="button" id="btn-toggle-factory" class="top-btn toggle-btn active" title="Bật/Tắt khung nhà xưởng &amp; hàng rào">Xưởng</button>
+      <button type="button" id="btn-toggle-fov" class="top-btn toggle-btn active" title="Bật/Tắt vùng quét Camera FOV">FOV</button>
+      <button type="button" id="btn-toggle-axes" class="top-btn toggle-btn active" title="Bật/Tắt hệ trục tọa độ Base &amp; TCP">Trục</button>
+      <button type="button" id="btn-toggle-cabinet" class="top-btn toggle-btn" title="Đóng/Mở cửa tủ điều khiển PLC">Cửa tủ</button>
+    </div>
+
+    <div class="top-group">
+      <span id="badge-mode" class="kpi-pill">AUTO · RUN</span>
+      <span id="badge-fps" class="kpi-pill">60 FPS</span>
+      <span id="badge-oee" class="kpi-pill">OEE 100%</span>
+      <span id="badge-cycle" class="kpi-pill">Chu kỳ 0/8</span>
+    </div>
+  </header>
+
+  <!-- Ngăn kéo trái: UR PolyScope Teach Pendant -->
+  <aside id="panel-left" class="side-panel" aria-label="UR PolyScope Teach Pendant">
+    <div class="panel-header">
+      <span class="panel-title">UR PolyScope · Teach Pendant</span>
+      <span class="panel-subtitle">UR5e + EPick</span>
+    </div>
+
+    <nav class="tab-bar" role="tablist" aria-label="Chức năng Teach Pendant">
+      <button type="button" class="tab-btn active" data-left-tab="urscript">URScript</button>
+      <button type="button" class="tab-btn" data-left-tab="jog">Jog FK/IK</button>
+      <button type="button" class="tab-btn" data-left-tab="kinematics">D-H &amp; Kỳ dị</button>
+      <button type="button" class="tab-btn" data-left-tab="teach">Dạy điểm</button>
+    </nav>
+
+    <div class="panel-body">
+      <!-- Tab 1: URScript & Stateflow -->
+      <section id="ltab-urscript" class="tab-pane active">
+        <div class="card">
+          <div class="sf-row">
+            <span class="card-title">Stateflow</span>
+            <span id="stateflow-pill">CHỜ LỆNH · HOME</span>
+          </div>
+          <div id="status-text">Đang tải quỹ đạo MATLAB IK + CHOMP + TOPP-RA...</div>
+        </div>
+
+        <div class="card urscript-card">
+          <div class="card-title">
+            <span>Chương trình URScript</span>
+            <span class="mono" style="color:#38bdf8;">bin_picking_auto.script</span>
+          </div>
+          <div id="urscript-viewer">
+            <div class="ur-line active-line"><span class="ln">01</span><code>def bin_picking_auto():</code></div>
+            <div class="ur-line"><span class="ln">02</span><code>  set_tcp(p[0, 0, 0.3249, 0, 0, 0])</code></div>
+            <div class="ur-line"><span class="ln">03</span><code>  movej(HOME_Q, a=3.14, v=2.42)</code></div>
+            <div class="ur-line"><span class="ln">04</span><code>  # Đang đồng bộ dữ liệu MATLAB...</code></div>
+            <div class="ur-line"><span class="ln">05</span><code>end</code></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 2: Jog FK & IK Đề-các -->
+      <section id="ltab-jog" class="tab-pane">
+        <div class="card">
+          <div class="card-title">
+            <span>Điều khiển khớp (Động học thuận FK)</span>
+            <span class="mono nowrap" style="color:#38bdf8;">[-180°, +180°]</span>
+          </div>
+          <div class="joint-list">
+            <div class="joint-row">
+              <div class="joint-head">
+                <span class="joint-name">J1 · Đế (Base)</span>
+                <span id="val-j1" class="joint-val">-15.0°</span>
+              </div>
+              <div class="joint-ctrl">
+                <button type="button" class="jog-step-btn" data-jog-joint="0" data-jog-delta="-5">-5°</button>
+                <input type="range" id="slider-j1" class="joint-slider" min="-180" max="180" step="0.5" value="-15" />
+                <button type="button" class="jog-step-btn" data-jog-joint="0" data-jog-delta="+5">+5°</button>
+              </div>
+            </div>
+
+            <div class="joint-row">
+              <div class="joint-head">
+                <span class="joint-name">J2 · Vai (Shoulder)</span>
+                <span id="val-j2" class="joint-val">-126.0°</span>
+              </div>
+              <div class="joint-ctrl">
+                <button type="button" class="jog-step-btn" data-jog-joint="1" data-jog-delta="-5">-5°</button>
+                <input type="range" id="slider-j2" class="joint-slider" min="-180" max="180" step="0.5" value="-126" />
+                <button type="button" class="jog-step-btn" data-jog-joint="1" data-jog-delta="+5">+5°</button>
+              </div>
+            </div>
+
+            <div class="joint-row">
+              <div class="joint-head">
+                <span class="joint-name">J3 · Khuỷu (Elbow)</span>
+                <span id="val-j3" class="joint-val">113.0°</span>
+              </div>
+              <div class="joint-ctrl">
+                <button type="button" class="jog-step-btn" data-jog-joint="2" data-jog-delta="-5">-5°</button>
+                <input type="range" id="slider-j3" class="joint-slider" min="-180" max="180" step="0.5" value="113" />
+                <button type="button" class="jog-step-btn" data-jog-joint="2" data-jog-delta="+5">+5°</button>
+              </div>
+            </div>
+
+            <div class="joint-row">
+              <div class="joint-head">
+                <span class="joint-name">J4 · Cổ tay 1 (Wrist 1)</span>
+                <span id="val-j4" class="joint-val">-80.0°</span>
+              </div>
+              <div class="joint-ctrl">
+                <button type="button" class="jog-step-btn" data-jog-joint="3" data-jog-delta="-5">-5°</button>
+                <input type="range" id="slider-j4" class="joint-slider" min="-180" max="180" step="0.5" value="-80" />
+                <button type="button" class="jog-step-btn" data-jog-joint="3" data-jog-delta="+5">+5°</button>
+              </div>
+            </div>
+
+            <div class="joint-row">
+              <div class="joint-head">
+                <span class="joint-name">J5 · Cổ tay 2 (Wrist 2)</span>
+                <span id="val-j5" class="joint-val">-91.0°</span>
+              </div>
+              <div class="joint-ctrl">
+                <button type="button" class="jog-step-btn" data-jog-joint="4" data-jog-delta="-5">-5°</button>
+                <input type="range" id="slider-j5" class="joint-slider" min="-180" max="180" step="0.5" value="-91" />
+                <button type="button" class="jog-step-btn" data-jog-joint="4" data-jog-delta="+5">+5°</button>
+              </div>
+            </div>
+
+            <div class="joint-row">
+              <div class="joint-head">
+                <span class="joint-name">J6 · Cổ tay 3 (Wrist 3)</span>
+                <span id="val-j6" class="joint-val">76.0°</span>
+              </div>
+              <div class="joint-ctrl">
+                <button type="button" class="jog-step-btn" data-jog-joint="5" data-jog-delta="-5">-5°</button>
+                <input type="range" id="slider-j6" class="joint-slider" min="-180" max="180" step="0.5" value="76" />
+                <button type="button" class="jog-step-btn" data-jog-joint="5" data-jog-delta="+5">+5°</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="btn-row-3">
+            <button type="button" id="btn-jog-home" class="action-btn">Về Home</button>
+            <button type="button" id="btn-jog-bin" class="action-btn">Trên thùng</button>
+            <button type="button" id="btn-jog-table" class="action-btn">Trên bàn</button>
+          </div>
+          <button type="button" id="btn-manual-vac" class="action-btn">Hút chân không EPick: TẮT</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Động học ngược (Bộ giải IK 6-DoF)</span>
+            <span class="mono">DLS</span>
+          </div>
+          <div class="ik-grid">
+            <div class="ik-field">
+              <label for="ik-x">X (m)</label>
+              <input type="number" id="ik-x" step="any" value="0.48" />
+            </div>
+            <div class="ik-field">
+              <label for="ik-y">Y (m)</label>
+              <input type="number" id="ik-y" step="any" value="0.00" />
+            </div>
+            <div class="ik-field">
+              <label for="ik-z">Z (m)</label>
+              <input type="number" id="ik-z" step="any" value="0.15" />
+            </div>
+            <div class="ik-field">
+              <label for="ik-rx">Rx (°)</label>
+              <input type="number" id="ik-rx" step="any" value="180" />
+            </div>
+            <div class="ik-field">
+              <label for="ik-ry">Ry (°)</label>
+              <input type="number" id="ik-ry" step="any" value="0" />
+            </div>
+            <div class="ik-field">
+              <label for="ik-rz">Rz (°)</label>
+              <input type="number" id="ik-rz" step="any" value="0" />
+            </div>
+          </div>
+          <button type="button" id="btn-ik-solve" class="action-btn primary">Giải IK &amp; Di chuyển TCP</button>
+          <div id="ik-result-msg">Chuyển sang MANUAL để giải động học ngược tới điểm TCP.</div>
+        </div>
+      </section>
+
+      <!-- Tab 3: Denavit-Hartenberg, T0^TCP & Kỳ dị -->
+      <section id="ltab-kinematics" class="tab-pane">
+        <div class="card">
+          <div class="card-title">
+            <span>Bảng tham số Denavit-Hartenberg (UR5e)</span>
+          </div>
+          <table class="dh-table">
+            <thead>
+              <tr>
+                <th>Khớp</th>
+                <th>a (m)</th>
+                <th>d (m)</th>
+                <th>α (°)</th>
+                <th>θ (°)</th>
+              </tr>
+            </thead>
+            <tbody id="dh-table-body">
+              <tr><td>J1</td><td>0.0000</td><td>0.1625</td><td>+90</td><td>-15.0</td></tr>
+              <tr><td>J2</td><td>-0.4250</td><td>0.0000</td><td>0</td><td>-126.0</td></tr>
+              <tr><td>J3</td><td>-0.3922</td><td>0.0000</td><td>0</td><td>113.0</td></tr>
+              <tr><td>J4</td><td>0.0000</td><td>0.1333</td><td>+90</td><td>-80.0</td></tr>
+              <tr><td>J5</td><td>0.0000</td><td>0.0997</td><td>-90</td><td>-91.0</td></tr>
+              <tr><td>J6</td><td>0.0000</td><td>0.0996</td><td>0</td><td>76.0</td></tr>
+            </tbody>
+          </table>
+          <div class="dh-note">Độ lệch đầu hút EPick: d_tool = 0.3249 m dọc trục Z₆</div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Ma trận đồng nhất T₀ᵀᶜᴾ (4×4)</span>
+            <span class="mono">mét / rad</span>
+          </div>
+          <div id="t06-matrix">
+            <div class="t06-cell">1.000</div><div class="t06-cell">0.000</div><div class="t06-cell">0.000</div><div class="t06-cell">0.000</div>
+            <div class="t06-cell">0.000</div><div class="t06-cell">1.000</div><div class="t06-cell">0.000</div><div class="t06-cell">0.000</div>
+            <div class="t06-cell">0.000</div><div class="t06-cell">0.000</div><div class="t06-cell">1.000</div><div class="t06-cell">0.000</div>
+            <div class="t06-cell">0.000</div><div class="t06-cell">0.000</div><div class="t06-cell">0.000</div><div class="t06-cell">1.000</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Giám sát điểm kỳ dị (Singularity)</span>
+            <span id="sing-badge" class="sing-badge sing-ok">AN TOÀN</span>
+          </div>
+          <div class="sing-metrics">
+            <div class="mini-kpi">
+              <span>Khả năng thao tác w(q)</span>
+              <b id="sing-w">0.0000</b>
+            </div>
+            <div class="mini-kpi">
+              <span>Hệ số điều kiện κ(J)</span>
+              <b id="sing-cond">0.00</b>
+            </div>
+          </div>
+          <div id="sing-detail">An toàn — Không phát hiện kỳ dị cổ tay, khuỷu hoặc vai.</div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Điểm dạy & Xuất URScript -->
+      <section id="ltab-teach" class="tab-pane">
+        <div class="card">
+          <div class="card-title">
+            <span>Điểm dạy (Teach Waypoints)</span>
+          </div>
+          <div class="btn-row-3">
+            <button type="button" id="btn-wp-record" class="action-btn primary">+ Ghi điểm</button>
+            <button type="button" id="btn-wp-play" class="action-btn emerald">▶ Chạy dạy</button>
+            <button type="button" id="btn-wp-clear" class="action-btn danger">Xóa hết</button>
+          </div>
+          <div id="waypoint-list">
+            <div class="empty-hint">Chưa có điểm dạy nào. Chuyển sang MANUAL, Jog khớp và nhấn "+ Ghi điểm".</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Trình biên tập URScript</span>
+            <span class="mono">PolyScope</span>
+          </div>
+          <textarea id="teach-urscript-box" spellcheck="false" rows="8" placeholder="def teach_program():&#10;  # Nhấn '+ Ghi điểm' để sinh lệnh movej() tự động&#10;end"></textarea>
+          <div class="btn-row-2">
+            <button type="button" id="btn-wp-export-json" class="action-btn">Xuất .JSON</button>
+            <button type="button" id="btn-wp-export-ur" class="action-btn primary">Xuất .SCRIPT</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- Ngăn kéo phải: Vision 6-DoF · Đồ thị · SCADA/PLC -->
+  <aside id="panel-right" class="side-panel" aria-label="Vision 6-DoF và SCADA/PLC">
+    <div class="panel-header">
+      <span class="panel-title">Vision 6-DoF · SCADA/PLC</span>
+      <span class="panel-subtitle">Mask R-CNN</span>
+    </div>
+
+    <nav class="tab-bar" role="tablist" aria-label="Giám sát Vision và SCADA">
+      <button type="button" class="tab-btn active" data-right-tab="vision">Vision 6-DoF</button>
+      <button type="button" class="tab-btn" data-right-tab="charts">Đồ thị</button>
+      <button type="button" class="tab-btn" data-right-tab="scada">SCADA &amp; Lỗi</button>
+    </nav>
+
+    <div class="panel-body">
+      <!-- Tab phải 1: Vision 6-DoF -->
+      <section id="rtab-vision" class="tab-pane active">
+        <div class="card">
+          <div class="vis-toolbar">
+            <button type="button" id="btn-vis-rgb" class="vis-btn">Ảnh gốc</button>
+            <button type="button" id="btn-vis-mask" class="vis-btn">Mặt nạ</button>
+            <button type="button" id="btn-vis-pose" class="vis-btn active">6-DoF Pose</button>
+            <button type="button" id="btn-vis-scan" class="vis-btn">Quét 3D</button>
+          </div>
+          <div class="canvas-frame">
+            <canvas id="vision-canvas" width="320" height="210"></canvas>
+          </div>
+          <div id="vision-telemetry">Đang chờ dữ liệu nhận dạng Mask R-CNN 6-DoF...</div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>8 phôi PVC trong Cell</span>
+            <span class="mono nowrap">I·L·T·X</span>
+          </div>
+          <div id="part-inventory-grid">
+            <div class="part-pill part-bin"><span>#1 I-shape</span><span>Thùng</span></div>
+            <div class="part-pill part-bin"><span>#2 I-shape</span><span>Thùng</span></div>
+            <div class="part-pill part-bin"><span>#3 X-shape</span><span>Thùng</span></div>
+            <div class="part-pill part-bin"><span>#4 X-shape</span><span>Thùng</span></div>
+            <div class="part-pill part-bin"><span>#5 L-shape</span><span>Thùng</span></div>
+            <div class="part-pill part-bin"><span>#6 L-shape</span><span>Thùng</span></div>
+            <div class="part-pill part-bin"><span>#7 T-shape</span><span>Thùng</span></div>
+            <div class="part-pill part-bin"><span>#8 T-shape</span><span>Thùng</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab phải 2: Đồ thị dữ liệu trực tiếp -->
+      <section id="rtab-charts" class="tab-pane">
+        <div class="card">
+          <div class="card-title">
+            <span>Góc khớp J1–J6 (°)</span>
+            <span class="mono" style="font-size:9.5px;">
+              <span style="color:#38bdf8;">J1</span>
+              <span style="color:#fb923c;">J2</span>
+              <span style="color:#34d399;">J3</span>
+              <span style="color:#f43f5e;">J4</span>
+              <span style="color:#a78bfa;">J5</span>
+              <span style="color:#facc15;">J6</span>
+            </span>
+          </div>
+          <canvas id="chart-joints" width="310" height="150"></canvas>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Vận tốc khớp |q̇| và ngưỡng TOPP-RA</span>
+            <span class="mono" style="color:#f87171;">Giới hạn 2.42 rad/s</span>
+          </div>
+          <canvas id="chart-velocity" width="310" height="135"></canvas>
+        </div>
+
+        <div class="kpi-grid-2">
+          <div class="kpi-box">
+            <span class="kpi-label">Vị trí TCP (m)</span>
+            <div id="kpi-tcp-pos" class="kpi-val">0.000, 0.000, 0.000</div>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Tốc độ TCP</span>
+            <div id="kpi-tcp-speed" class="kpi-val">0.000 m/s</div>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">|q̇| cực đại hiện tại</span>
+            <div id="kpi-max-vel" class="kpi-val">0.00 rad/s</div>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Chu kỳ hút EPick</span>
+            <div id="kpi-vac-duty" class="kpi-val">0.0%</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab phải 3: Chỉ số SCADA, Mô phỏng lỗi & PLC Digital I/O -->
+      <section id="rtab-scada" class="tab-pane">
+        <div class="scada-kpi-grid">
+          <div class="scada-kpi">
+            <span>Đã gắp</span>
+            <b id="scada-picked">0 / 8</b>
+          </div>
+          <div class="scada-kpi">
+            <span>Phôi OK</span>
+            <b id="scada-ok">0</b>
+          </div>
+          <div class="scada-kpi">
+            <span>Phôi NG</span>
+            <b id="scada-ng">0</b>
+          </div>
+          <div class="scada-kpi">
+            <span>Năng suất</span>
+            <b id="scada-throughput">545 /h</b>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Mô phỏng lỗi công nghiệp</span>
+          </div>
+          <div class="fault-stack">
+            <button type="button" id="btn-fault-ng" class="action-btn warn">Gây lỗi phôi NG kế tiếp</button>
+            <button type="button" id="btn-fault-vac" class="action-btn danger">Mô phỏng tụt áp hút</button>
+            <button type="button" id="btn-fault-clear" class="action-btn">Xóa lỗi &amp; Reset lô</button>
+          </div>
+          <div id="fault-status-text">Hệ thống bình thường · Không có lỗi kích hoạt.</div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>PLC Digital I/O (Profinet)</span>
+            <span class="mono">DI / DO</span>
+          </div>
+          <div id="io-grid">
+            <div class="io-cell">
+              <span id="io-di-cam" class="io-led led-on"></span>
+              <div class="io-info">
+                <span class="io-code">DI 0.0</span>
+                <span class="io-name">Camera RGB-D</span>
+              </div>
+            </div>
+            <div class="io-cell">
+              <span id="io-di-part" class="io-led"></span>
+              <div class="io-info">
+                <span class="io-code">DI 0.1</span>
+                <span class="io-name">Phát hiện phôi</span>
+              </div>
+            </div>
+            <div class="io-cell">
+              <span id="io-di-vac-ok" class="io-led"></span>
+              <div class="io-info">
+                <span class="io-code">DI 0.2</span>
+                <span class="io-name">Áp suất hút OK</span>
+              </div>
+            </div>
+            <div class="io-cell">
+              <span id="io-di-safety" class="io-led led-on"></span>
+              <div class="io-info">
+                <span class="io-code">DI 0.3</span>
+                <span class="io-name">Rào an toàn</span>
+              </div>
+            </div>
+            <div class="io-cell">
+              <span id="io-do-vac" class="io-led"></span>
+              <div class="io-info">
+                <span class="io-code">DO 0.0</span>
+                <span class="io-name">Van hút EPick</span>
+              </div>
+            </div>
+            <div class="io-cell">
+              <span id="io-do-green" class="io-led"></span>
+              <div class="io-info">
+                <span class="io-code">DO 0.1</span>
+                <span class="io-name">Đèn tháp Xanh</span>
+              </div>
+            </div>
+            <div class="io-cell">
+              <span id="io-do-amber" class="io-led led-warn"></span>
+              <div class="io-info">
+                <span class="io-code">DO 0.2</span>
+                <span class="io-name">Đèn tháp Vàng</span>
+              </div>
+            </div>
+            <div class="io-cell">
+              <span id="io-do-red" class="io-led"></span>
+              <div class="io-info">
+                <span class="io-code">DO 0.3</span>
+                <span class="io-name">Đèn tháp Đỏ</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Nhật ký sự kiện SCADA</span>
+            <span class="mono">TRỰC TIẾP</span>
+          </div>
+          <div id="event-log">
+            <div class="log-entry">[00:00.0] Khởi tạo trạm UR5e Intelligent Bin Picking...</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- Thanh tiến trình & Góc nhìn Camera phía dưới -->
+  <footer id="hud-bottom">
+    <div class="scrubber-row">
+      <span id="time-curr">0.0s</span>
+      <input type="range" id="scrubber" min="0" max="1585" value="0" />
+      <span id="time-total">52.8s</span>
+      <span id="frame-counter">0 / 1586</span>
+    </div>
+
+    <div class="dock-controls-row">
+      <div class="dock-group">
+        <button type="button" id="btn-play" class="dock-btn primary">Tạm dừng</button>
+        <button type="button" id="btn-replay" class="dock-btn">Phát lại</button>
+        <button type="button" id="btn-speed" class="dock-btn">1.0×</button>
+        <button type="button" id="btn-trail" class="dock-btn active">Vệt TCP</button>
+        <button type="button" id="btn-record" class="dock-btn">Quay Video</button>
+      </div>
+
+      <div class="cam-group" aria-label="Góc nhìn camera">
+        <button type="button" class="cam-btn active" data-cam="overview">Toàn cảnh</button>
+        <button type="button" class="cam-btn" data-cam="bin">Thùng PVC</button>
+        <button type="button" class="cam-btn" data-cam="table">Bàn OK</button>
+        <button type="button" class="cam-btn" data-cam="top">Từ trên</button>
+        <button type="button" class="cam-btn" data-cam="plc">Tủ PLC</button>
+        <button type="button" class="cam-btn" data-cam="ng">Khay NG</button>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

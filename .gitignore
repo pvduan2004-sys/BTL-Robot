@@ -1,0 +1,18 @@
+# MATLAB / Simulink generated cache and backups
+slprj/
+*.slxc
+*.slx.r20*
+*.asv
+*.autosave
+*.mex*
+
+# Microsoft Office temporary lock files
+~$*
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# OS metadata
+.DS_Store
+Thumbs.db
